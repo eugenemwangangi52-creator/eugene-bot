@@ -14,12 +14,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
 
 def font(s,bold=True):
-    paths=["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
-    try: return ImageFont.truetype(paths[0],s)
+    p="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    try: return ImageFont.truetype(p,s)
     except: return ImageFont.load_default()
 
-def box(d,xy,fill=CARD,r=28):
-    d.rounded_rectangle(xy,radius=r,fill=fill)
+def box(d,xy,fill=CARD):
+    d.rounded_rectangle(xy,radius=28,fill=fill)
 
 def aviator_image(r):
     candles=[]
@@ -39,13 +39,13 @@ def aviator_image(r):
     top=max(max(c[1] for c in candles),3); left,right,top_y,bot_y=130,990,210,690
     for i in range(6):
         y=bot_y-(bot_y-top_y)*i/5; val=1+(top-1)*i/5
-        d.line((left,y,right,y),fill=(45,58,85),width=2)
+        d.line([(left,y),(right,y)],fill=(45,58,85),width=2)
         d.text((45,y-16),f"{val:.1f}x",font=font(24,False),fill=GREY)
     step=(right-left)/max(len(candles),1)
     for i,(o,h,l,c) in enumerate(candles):
         x=left+step*i+step/2; col=GREEN if c>=o else RED
         def Y(v): return bot_y-(v-1)/(top-1)*(bot_y-top_y)
-        d.line((x,Y(h)),(x,Y(l)),fill=col,width=6)
+        d.line([(x,Y(h)),(x,Y(l))],fill=col,width=6)
         y1,y2=Y(max(o,c)),Y(min(o,c)); y2=max(y2,y1+14)
         d.rounded_rectangle((x-28,y1,x+28,y2),radius=8,fill=col)
         d.text((x-10,705),str(i+1),font=font(24),fill=GREY)
@@ -95,7 +95,8 @@ async def handle(update,context):
         r=[float(x) for x in text.replace(","," ").split()]
         if len(r)>=10:
             await update.message.reply_photo(aviator_image(r),caption="Aviator Candlestick Prediction"); return
-    except Exception as e: print(e)
+    except Exception as e:
+        print(e); await update.message.reply_text(f"Error: {e}"); return
     await update.message.reply_text("Tuma rounds 15 za Aviator AU Arsenal vs Chelsea")
 
 threading.Thread(target=lambda:HTTPServer(("0.0.0.0",PORT),Handler).serve_forever(),daemon=True).start()
