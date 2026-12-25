@@ -8,7 +8,7 @@ from telegram.ext import (
     ContextTypes
 )
 
-TOKEN = "PASTE_YOUR_BOT_TOKEN_HERE"
+TOKEN = "9023544274:AAGCO7rfuaLsbHVC7gZ0HTKyHiDnRUy5utM"
 DATA_FILE = "aviator_data.json"
 
 
