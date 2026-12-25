@@ -1,5 +1,5 @@
 import requests
-import pandas as pd
+import time
 from datetime import datetime
 
 COINS = {
@@ -11,84 +11,101 @@ COINS = {
 def analyse(coin):
     url = f"https://api.coingecko.com/api/v3/coins/{COINS[coin]}/market_chart"
 
-    response = requests.get(
-        url,
-        params={"vs_currency": "usd", "days": "7"},
-        timeout=20
-    )
-    response.raise_for_status()
+    try:
+        response = requests.get(
+            url,
+            params={"vs_currency": "usd", "days": "7"},
+            timeout=30
+        )
 
-    data = response.json()["prices"]
-    df = pd.DataFrame(data, columns=["time", "price"])
+        response.raise_for_status()
+        prices = [item[1] for item in response.json()["prices"]]
 
-    prices = df["price"]
-    ema12 = prices.ewm(span=12).mean().iloc[-1]
-    ema26 = prices.ewm(span=26).mean().iloc[-1]
+        if len(prices) < 30:
+            print("Not enough market data.")
+            return
 
-    delta = prices.diff()
-    gain = delta.clip(lower=0).rolling(14).mean()
-    loss = (-delta.clip(upper=0)).rolling(14).mean()
+        ema12 = sum(prices[-12:]) / 12
+        ema26 = sum(prices[-26:]) / 26
 
-    rs = gain / loss.replace(0, float("nan"))
-    rsi = 100 - (100 / (1 + rs))
-    current_rsi = rsi.iloc[-1]
+        changes = [
+            prices[i] - prices[i - 1]
+            for i in range(1, len(prices))
+        ]
 
-    current_price = prices.iloc[-1]
+        gains = [max(x, 0) for x in changes[-14:]]
+        losses = [max(-x, 0) for x in changes[-14:]]
 
-    if pd.isna(current_rsi):
-        signal = "HOLD"
-    elif ema12 > ema26 and 50 < current_rsi < 70:
-        signal = "BUY"
-    elif ema12 < ema26 and 30 < current_rsi < 50:
-        signal = "SELL"
-    else:
-        signal = "HOLD"
+        avg_gain = sum(gains) / 14
+        avg_loss = sum(losses) / 14
 
-    print("\n========== CRYPTO AI PRO ==========")
-    print("Coin:", coin)
-    print("Price: $", round(current_price, 4))
-    print("RSI:", round(current_rsi, 2))
-    print("Signal:", signal)
+        if avg_loss == 0:
+            rsi = 100 if avg_gain > 0 else 50
+        else:
+            rs = avg_gain / avg_loss
+            rsi = 100 - (100 / (1 + rs))
 
-    if signal == "BUY":
-        print("Stop Loss:", round(current_price * 0.98, 4))
-        print("Take Profit:", round(current_price * 1.04, 4))
+        current = prices[-1]
 
-    elif signal == "SELL":
-        print("Stop Loss:", round(current_price * 1.02, 4))
-        print("Take Profit:", round(current_price * 0.96, 4))
+        if ema12 > ema26 and 50 < rsi < 70:
+            signal = "BUY"
+        elif ema12 < ema26 and 30 < rsi < 50:
+            signal = "SELL"
+        else:
+            signal = "HOLD"
 
-    print("Time:", datetime.now())
-    print("===================================")
+        print("\n==========================")
+        print("      CRYPTO AI PRO")
+        print("==========================")
+        print("COIN:", coin)
+        print("PRICE: $", round(current, 4))
+        print("RSI:", round(rsi, 2))
+        print("SIGNAL:", signal)
+
+        if signal == "BUY":
+            print("STOP LOSS:", round(current * 0.98, 4))
+            print("TAKE PROFIT:", round(current * 1.04, 4))
+
+        elif signal == "SELL":
+            print("STOP LOSS:", round(current * 1.02, 4))
+            print("TAKE PROFIT:", round(current * 0.96, 4))
+
+        print("TIME:", datetime.now())
+        print("==========================")
+
+    except requests.exceptions.RequestException as error:
+        print("Internet/API error:", error)
+
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        print("Data error:", error)
 
 
 def main():
     while True:
-        print("\n1. Bitcoin")
+        print("\nCRYPTO AI PRO")
+        print("1. Bitcoin")
         print("2. Ethereum")
         print("3. Solana")
         print("4. Analyse all")
         print("5. Exit")
 
-        choice = input("Choose option: ")
+        choice = input("Choose option: ").strip()
 
-        try:
-            if choice == "1":
-                analyse("BTC")
-            elif choice == "2":
-                analyse("ETH")
-            elif choice == "3":
-                analyse("SOL")
-            elif choice == "4":
-                for coin in COINS:
-                    analyse(coin)
-            elif choice == "5":
-                break
-            else:
-                print("Invalid option")
-
-        except Exception as error:
-            print("Error:", error)
+        if choice == "1":
+            analyse("BTC")
+        elif choice == "2":
+            analyse("ETH")
+        elif choice == "3":
+            analyse("SOL")
+        elif choice == "4":
+            for coin in COINS:
+                analyse(coin)
+                time.sleep(2)
+        elif choice == "5":
+            print("Goodbye!")
+            break
+        else:
+            print("Invalid option. Try again.")
 
 
 if __name__ == "__main__":
