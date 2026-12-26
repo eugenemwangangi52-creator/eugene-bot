@@ -1,5 +1,22 @@
 import requests
 import time
+import os
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is running")
+    def log_message(self, *args):
+        pass
+
+def run_server():
+    port = int(os.environ.get("PORT", 10000))
+    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+threading.Thread(target=run_server, daemon=True).start()
 
 COINS = {
     "BTC": "BTCUSDT",
@@ -10,15 +27,7 @@ COINS = {
 def get_prices(coin):
     url = "https://data-api.binance.vision/api/v3/klines"
     try:
-        response = requests.get(
-            url,
-            params={
-                "symbol": COINS[coin],
-                "interval": "5m",
-                "limit": 288
-            },
-            timeout=30
-        )
+        response = requests.get(url, params={"symbol": COINS[coin], "interval": "5m", "limit": 288}, timeout=30)
         response.raise_for_status()
         data = response.json()
         return [float(x[4]) for x in data]
